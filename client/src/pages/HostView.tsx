@@ -177,9 +177,11 @@ function ClaimPanel({ claim, called, act }: { claim: ClaimView; called: number[]
   const marked = new Set((claim.cells ?? []).flatMap((n, i) => (calledSet.has(n) ? [i] : [])));
   return (
     <section className="panel claim" aria-live="assertive">
-      <h2>🎉 {claim.playerName} has BINGO!</h2>
+      <h2>🎉 {claim.playerName} {claim.paper ? "called" : "has"} BINGO!</h2>
       <p className="muted">
-        Card {claim.cardId} · checked by the server on call {claim.callCount}. The game is paused.
+        {claim.paper
+          ? `Paper card: check it yourself. Called on call ${claim.callCount}. The game is paused.`
+          : `Card ${claim.cardId} · checked by the server on call ${claim.callCount}. The game is paused.`}
       </p>
       {claim.cells && <CardGrid cells={claim.cells} marked={marked} highlight={new Set(claim.winningMask ?? [])} />}
       <div className="row">
@@ -187,7 +189,7 @@ function ClaimPanel({ claim, called, act }: { claim: ClaimView; called: number[]
           Confirm winner
         </button>
         <button className="btn btn-ghost" onClick={() => act("resolveClaim", { claimId: claim.id, confirm: false })}>
-          Dismiss
+          {claim.paper ? "Not a bingo" : "Dismiss"}
         </button>
       </div>
     </section>
@@ -324,10 +326,27 @@ function SettingsPanel({ view, act }: { view: RoomView; act: Act }) {
         </div>
       </div>
       {view.settings.cardMode === "paper" ? (
-        <p className="muted small">
-          Players use their own cards. Anyone who joins gets a screen that follows the numbers. No names, no phone
-          cards, and you check wins yourself.
-        </p>
+        <>
+          <p className="muted small">
+            Players use their own cards. Anyone who joins gets a screen that follows the numbers, and you check wins
+            yourself.
+          </p>
+          <div className="setting">
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={view.settings.paperBingo}
+                onChange={(e) => act("updateSettings", { paperBingo: e.target.checked })}
+              />
+              BINGO! button on phones
+            </label>
+          </div>
+          <p className="muted small">
+            {view.settings.paperBingo
+              ? "Phones join with a name. A press holds the game and shows you who called it, first one first. Check their card, then confirm or turn it down."
+              : "Off: no names and no button on phones."}
+          </p>
+        </>
       ) : (
         <>
           <div className="setting">

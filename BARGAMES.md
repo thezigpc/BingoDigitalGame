@@ -9,10 +9,10 @@ and "first joiner hosts" (SDK 0.7.x), the venue's admin password (SDK 0.8.0), an
 running under a path prefix such as `https://<venue>/bingo/` (SDK 0.10.0), and
 announcements placed for phones or TVs at the top or bottom, plus "← Box admin" (SDK 0.11.0).
 
-- **SDK:** 0.16.0, vendored at `vendor/bargames-sdk-0.16.0.tgz` (Bingo 0.9.2; 0.15.0 and 0.16.0 need nothing from Bingo).
+- **SDK:** 0.25.0, vendored at `vendor/bargames-sdk-0.25.0.tgz` (Bingo 0.10.0: venue members and results).
 - **Game kit:** 0.10.6, vendored at `vendor/bargames-gamekit-0.10.6.tgz` (the kit repo's
   `dist-pack` build). See "Game kit" below.
-- **Manifest:** [bargames.json](bargames.json), Bingo `0.9.2`, with
+- **Manifest:** [bargames.json](bargames.json), Bingo `0.10.0`, with
   `"routing": { "basePath": true }`.
 
 ```
@@ -837,6 +837,19 @@ not 16) for addresses of 30 characters or fewer. Wider than that squeezed the in
 into the board mid-game, so the width cap has to stay the game's choice (a variable, not a
 hard-coded selector). Asked the kit for a `<JoinAddress>` (and optionally a `<JoinBox>`)
 that every game can use; Bingo adopts it when it ships.
+
+**Venue members, results and the paper BINGO button (SDK 0.25.0, Bingo 0.10.0, 2026-11-29).**
+- `"members": { "read": true }`. `whoAmI()` reads `bg.member(socket.request)` once per
+  connection (GameBroker: the gateway's headers are on the WebSocket upgrade too). A member
+  joins under their display name, keeps one seat across devices, and the seat's `memberId`
+  stays on the server. "Not you?" (`asMember: false`) joins under a typed name.
+- Confirmed wins are reported with `bg.reportResults({ roomCode, results: [{ player: { name,
+  memberId? }, place: 1 }] })` (`reportWin`), so they count on the venue's leaderboard and for
+  the member. The "winner" event is unchanged.
+- Paper cards' BINGO button (`settings.paperBingo`): paper claims show on the box's Rooms page
+  as "… on a paper card (check it)", and `confirm_claim` / `reject_claim` work as before.
+- Business hours (SDK 0.24.0): no fit for Bingo's own code. A bingo night is hosted, and the
+  venue can switch the box's `openHoursOnly` on for Bingo if it wants.
 
 **Kit 0.10.6 and SDK 0.16.0 (Bingo 0.9.2, 2026-11-17):** no Bingo code changes. On keyboard
 screens the dropdowns (auto-call seconds, pattern, draw animation) open the kit's big-button

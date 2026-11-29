@@ -1041,6 +1041,56 @@ button.card-cell {
   height: calc(100vh - 3.7rem);
   height: calc(100dvh - 3.7rem - var(--bargames-announcement-top, 0px) - var(--bargames-announcement-bottom, 0px));
 }
+/* Paper cards with the BINGO! button: the board leaves room for the bar under it. */
+.paper-bingo .tv-viewer {
+  height: calc(100vh - 3.7rem - var(--paper-bar));
+  height: calc(
+    100dvh - 3.7rem - var(--paper-bar) - var(--bargames-announcement-top, 0px) -
+      var(--bargames-announcement-bottom, 0px)
+  );
+}
+.paper-bingo {
+  --paper-bar: calc(6.5rem + env(safe-area-inset-bottom));
+}
+.paper-bingo-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bargames-announcement-bottom, 0px) + var(--bargames-keyboard, 0px));
+  height: var(--paper-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  /* Above the board's "BINGO! … checking" overlay (z-index 20): others can still press. */
+  z-index: 25;
+}
+.paper-bingo-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 480px;
+}
+.paper-bingo-row input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.paper-bingo-row .btn-bingo {
+  flex: 1 1 auto;
+}
+.paper-bingo-status {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+.paper-bingo-status.win {
+  color: var(--accent);
+}
 .tv-top {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -2244,4 +2294,17 @@ button.card-cell {
   line-height: 1.4;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+/* "Playing as Ann · Not you?" on the join form (a checked-in venue member, Bar Games box). */
+.playing-as {
+  margin: 0.25rem 0;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
 }

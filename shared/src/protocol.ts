@@ -57,6 +57,13 @@ export interface RoomSettings {
    * each drawn number on the board to call it (and can take one back). Can
    * change any time.
    */
+  /**
+   * Paper cards only (2026-11-29, the user's request): phones get a BINGO! button. A press
+   * records who and when (first come, first listed) and holds the game; the host checks the
+   * paper card and confirms or turns it down, as with a digital claim. Joining then asks for
+   * a name. Off by default; the host can switch it any time.
+   */
+  paperBingo: boolean;
   drawMode: DrawMode;
   /** Display only; can change any time. */
   layout: BoardLayout;
@@ -191,6 +198,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   autoCallSeconds: 8,
   skipUnused: true,
   drawMode: "app",
+  paperBingo: false,
   layout: "easy",
   ballAnimation: "fade",
   patternScale: 1,
@@ -239,6 +247,8 @@ export interface ClaimView {
   callCount: number;
   /** Why it was turned down. Only a Bar Games box's reject_claim sets it. */
   reason?: string;
+  /** A paper-card BINGO (settings.paperBingo): nothing to check by the server; the host checks the card. */
+  paper?: boolean;
 }
 
 export interface TableSummary {
@@ -295,6 +305,8 @@ export interface JoinRequest {
   tableKey?: string;
   /** A co-host invite (the ?cohost= link): single use, expires. */
   cohost?: string;
+  /** false: "not you?", play under the typed name instead of the checked-in venue member. */
+  asMember?: boolean;
 }
 
 export interface ResumeRequest {
@@ -338,8 +350,10 @@ export interface TvCastResult {
 export interface ClientToServerEvents {
   createRoom: (req: { name?: string; display?: Partial<DisplaySettings> }, ack: Ack<JoinResult>) => void;
   /** Lets the join form know whether to ask for a name. */
-  roomInfo: (req: { code: string }, ack: Ack<{ cardMode: CardMode }>) => void;
+  roomInfo: (req: { code: string }, ack: Ack<{ cardMode: CardMode; paperBingo: boolean }>) => void;
   joinRoom: (req: JoinRequest, ack: Ack<JoinResult>) => void;
+  /** Bar Games box: the checked-in venue member on this phone, for "Playing as Ann". Null elsewhere. */
+  whoAmI: (ack: Ack<{ member: { displayName: string } | null }>) => void;
   /** Re-sent on every socket connect: rebinds this socket to its seat. */
   resume: (req: ResumeRequest, ack: Ack<JoinResult>) => void;
   leaveRoom: (ack: Ack) => void;
@@ -375,7 +389,8 @@ export interface ClientToServerEvents {
 
   // player
   daub: (req: { cardId: string; index: number }, ack: Ack) => void;
-  claimBingo: (ack: Ack<{ valid: boolean; cardId: string | null }>) => void;
+  /** A paper-card viewer that joined without a name sends { name } with its first press. */
+  claimBingo: (req: { name?: string } | undefined, ack: Ack<{ valid: boolean; cardId: string | null }>) => void;
 }
 
 export interface ServerToClientEvents {

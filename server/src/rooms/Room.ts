@@ -36,7 +36,7 @@ import {
   type RoomOverview,
   type SessionKind,
 } from "@bargames/gamekit/server";
-import { bg } from "../bargames.js";
+import { bg, reportWin } from "../bargames.js";
 import { MAX_PLAYERS_PER_ROOM, MAX_TABLES_PER_ROOM } from "../config.js";
 import { GameError } from "./errors.js";
 
@@ -56,6 +56,12 @@ export interface Member {
   lastFalseClaimAt: number;
   /** Tables only: may run the game. The host always can. */
   canControl: boolean;
+  /**
+   * The venue member on this seat (Bar Games box, SDK 0.22+), when they joined as their
+   * checked-in self. Never shown: the name is what screens show. Re-checked on each new
+   * connection; dropped when a connection says someone else.
+   */
+  memberId?: string;
 }
 
 
@@ -226,7 +232,11 @@ export class Room implements KitRoom {
   private nameTaken(name: string, except?: string): boolean {
     const n = name.toLowerCase();
     return [...this.members.values()].some(
-      (m) => m.id !== except && (m.role === "player" || m.role === "cohost") && m.name.toLowerCase() === n,
+      (m) =>
+        m.id !== except &&
+        (m.role === "player" || m.role === "cohost" || m.role === "viewer") &&
+        m.name !== "" &&
+        m.name.toLowerCase() === n,
     );
   }
 
@@ -243,9 +253,16 @@ export class Room implements KitRoom {
       return t;
     }
     if (this.settings.cardMode === "paper") {
-      // Paper cards: nobody registers. A joining phone just watches the board.
+      // Paper cards: a joining phone watches the board. With the BINGO button on, it gives
+      // a name too, so the host knows who called it.
       if (this.viewers().length >= MAX_PLAYERS_PER_ROOM) throw new GameError("ROOM_FULL");
-      return this.newMember("viewer", "");
+      if (!this.settings.paperBingo) return this.newMember("viewer", "");
+      const name = (rawName ?? "").trim().slice(0, 24);
+      if (!name) throw new GameError("NAME_REQUIRED");
+      if (this.nameTaken(name)) throw new GameError("NAME_TAKEN");
+      const v = this.newMember("viewer", name);
+      this.playersChanged();
+      return v;
     }
     const name = (rawName ?? "").trim().slice(0, 24);
     if (!name) throw new GameError("NAME_REQUIRED");
@@ -271,6 +288,24 @@ export class Room implements KitRoom {
     };
     this.members.set(m.id, m);
     return m;
+  }
+
+  /** The seat a venue member already holds here (players, paper viewers, co-hosts). */
+  findByMemberId(memberId: string): Member | undefined {
+    for (const m of this.members.values()) {
+      if (m.memberId === memberId && (m.role === "player" || m.role === "viewer" || m.role === "cohost")) return m;
+    }
+    return undefined;
+  }
+
+  /** A member's display name, made unique here ("Ann", then "Ann 2"…) if a typed name has it. */
+  memberName(displayName: string): string {
+    if (!this.nameTaken(displayName)) return displayName;
+    for (let i = 2; i < 100; i++) {
+      const n = `${displayName.slice(0, 21)} ${i}`;
+      if (!this.nameTaken(n)) return n;
+    }
+    return displayName;
   }
 
   findByToken(token: string): Member | undefined {
@@ -322,7 +357,9 @@ export class Room implements KitRoom {
     const pendingClaims: PendingClaim[] = this.waitingClaims().map(({ claim, at }) => ({
       id: claim.id,
       player: claim.playerName,
-      detail: `${pattern} on card ${claim.cardId}, after ${claim.callCount} calls`,
+      detail: claim.paper
+        ? `${pattern} on a paper card (check it), after ${claim.callCount} calls`
+        : `${pattern} on card ${claim.cardId}, after ${claim.callCount} calls`,
       at: new Date(at).toISOString(),
     }));
     return {
@@ -431,6 +468,7 @@ export class Room implements KitRoom {
       if (patch.drawMode !== "app" && patch.drawMode !== "machine") throw new GameError("BAD_REQUEST");
       next.drawMode = patch.drawMode;
     }
+    if (patch.paperBingo !== undefined) next.paperBingo = Boolean(patch.paperBingo);
 
     const redeal = next.cardsPerPlayer !== this.settings.cardsPerPlayer;
     const toPaper = next.cardMode === "paper" && this.settings.cardMode !== "paper";
@@ -441,7 +479,7 @@ export class Room implements KitRoom {
       // viewers; they can rejoin with a name to get cards.)
       for (const p of this.players()) {
         p.role = "viewer";
-        p.name = "";
+        if (!next.paperBingo) p.name = "";
         p.cards = [];
       }
       this.claims = [];
@@ -626,7 +664,9 @@ export class Room implements KitRoom {
   }
 
   /** Checks every card the player holds against the called balls. */
-  claimBingo(memberId: string): { valid: boolean; cardId: string | null } {
+  claimBingo(memberId: string, rawName?: unknown): { valid: boolean; cardId: string | null } {
+    const viewer = this.members.get(memberId);
+    if (viewer?.role === "viewer") return this.claimPaper(viewer, rawName);
     const m = this.requirePlayer(memberId);
     if (this.phase !== "playing") throw new GameError("WRONG_PHASE");
     const now = Date.now();
@@ -673,14 +713,57 @@ export class Room implements KitRoom {
     return { valid: false, cardId: null };
   }
 
+  /**
+   * A paper-card BINGO (settings.paperBingo). The server can't see a paper card, so it records
+   * who pressed and when (claims are listed oldest first: the first press is first) and holds
+   * the game; the host checks the card and confirms or turns it down. A phone that joined
+   * before the button was on gives its name with its first press.
+   */
+  private claimPaper(m: Member, rawName: unknown): { valid: boolean; cardId: string | null } {
+    if (this.settings.cardMode !== "paper" || !this.settings.paperBingo) throw new GameError("NOT_PLAYER");
+    if (this.phase !== "playing") throw new GameError("WRONG_PHASE");
+    const now = Date.now();
+    if (now - m.lastFalseClaimAt < FALSE_CLAIM_COOLDOWN_MS) throw new GameError("RATE_LIMITED");
+    if (!m.name) {
+      const name = (typeof rawName === "string" ? rawName : "").trim().slice(0, 24);
+      if (!name) throw new GameError("NAME_REQUIRED");
+      if (this.nameTaken(name, m.id)) throw new GameError("NAME_TAKEN");
+      m.name = name;
+      this.playersChanged();
+    }
+    // One waiting claim per phone: pressing again doesn't jump the queue.
+    if (this.claims.some((c) => c.playerId === m.id && c.status === "pending")) return { valid: true, cardId: null };
+    this.addClaim({
+      id: newId(),
+      playerId: m.id,
+      playerName: m.name,
+      cardId: null,
+      cells: null,
+      winningMask: null,
+      status: "pending",
+      callCount: this.called.length,
+      paper: true,
+    });
+    if (!this.machine) this.paused = true;
+    this.rescheduleAutoCall();
+    log.info("game", "paper bingo", { code: this.code, player: m.name, calls: this.called.length });
+    this.emit("claim_pending", { name: m.name });
+    return { valid: true, cardId: null };
+  }
+
   /** `reason`: a Bar Games box's reject_claim message for the player (the host's buttons send none). */
   resolveClaim(claimId: string, confirm: boolean, reason?: string): void {
     const claim = this.claims.find((c) => c.id === claimId);
     if (!claim || claim.status !== "pending") throw new GameError("BAD_REQUEST");
     claim.status = confirm ? "confirmed" : "dismissed";
     if (!confirm && reason?.trim()) claim.reason = reason.trim().slice(0, 140);
+    if (!confirm && claim.paper) {
+      const m = this.members.get(claim.playerId);
+      if (m) m.lastFalseClaimAt = Date.now();
+    }
     if (confirm) {
       this.emit("winner", { name: claim.playerName, round: this.gameNumber, calls: this.called.length, pattern: this.pattern().name });
+      reportWin(this.code, claim.playerName, this.members.get(claim.playerId)?.memberId);
     }
     log.info("game", confirm ? "winner confirmed" : "claim dismissed", {
       code: this.code,

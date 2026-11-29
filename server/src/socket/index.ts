@@ -10,7 +10,7 @@ import {
   type ServerToClientEvents,
 } from "@bingo/shared";
 import { getAdminSettings } from "../admin/settings.js";
-import { clientIp, HOST_CLOSE_REASON, tvs } from "../bargames.js";
+import { clientIp, HOST_CLOSE_REASON, tvs, whoAmI } from "../bargames.js";
 import { GameError } from "../rooms/errors.js";
 import { cohostPath, type Member, type Room } from "../rooms/Room.js";
 import type { Rooms } from "../rooms/registry.js";
@@ -54,6 +54,9 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
     // real address is cf-connecting-ip; on a Bar Games box it's the gateway's
     // x-bargames-client-ip. clientIp() picks the right one.
     const ip = clientIp(socket.request);
+    // The venue member behind this connection (box only; undefined elsewhere). Read once per
+    // connection: a reconnect is a new handshake, so it's read again then.
+    const me = whoAmI(socket.request);
     socket.onAny((event: string) => {
       socket.data.lastEvent = event;
     });
@@ -172,13 +175,21 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
           noteJoinFail(ip);
           throw new GameError("ROOM_NOT_FOUND");
         }
-        ack({ ok: true, cardMode: room.settings.cardMode });
+        ack({ ok: true, cardMode: room.settings.cardMode, paperBingo: room.settings.paperBingo });
       } catch (err) {
         fail(ack as AckFn, err);
       }
     });
 
-    socket.on("joinRoom", (req, ack) => {
+    // The join form asks who's playing, to say "Playing as Ann" instead of asking for a name.
+    // Only the display name goes to the browser, never the member id.
+    socket.on("whoAmI", async (ack) => {
+      const m = await me;
+      if (typeof ack === "function") ack({ ok: true, member: m ? { displayName: m.displayName } : null });
+    });
+
+    socket.on("joinRoom", async (req, ack) => {
+      const member0 = req?.role === "player" && req?.asMember !== false ? await me : undefined;
       try {
         if (rateLimited(ip)) throw new GameError("RATE_LIMITED");
         const room = rooms.get(String(req?.code ?? ""));
@@ -188,7 +199,10 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
         }
         if (req.role !== "player" && req.role !== "table") throw new GameError("BAD_REQUEST");
         // A known token means "same seat again" - never a second seat.
-        const existing = room.seatFor(req.token);
+        // A checked-in venue member joins as themselves: their seat here if they have one
+        // (another device, a cleared browser), else a new one under their display name.
+        const existing = room.seatFor(req.token) ?? (member0 ? room.findByMemberId(member0.memberId) : undefined);
+        if (member0 && !existing) req.name = room.memberName(member0.displayName);
         let member: Member;
         if (req.cohost !== undefined) {
           // A co-host invite (the host's or the box's "Add a co-host" QR): single use.
@@ -200,6 +214,9 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
           member =
             existing ??
             (req.role === "player" && room.seats.offerOpen ? room.claimHostSeat(req.name) : room.addMember(req.role, req.name, req.tableKey));
+        }
+        if (member0 && !existing && (member.role === "player" || member.role === "viewer" || member.role === "cohost")) {
+          member.memberId = member0.memberId;
         }
         // Re-opening the host's Table link on a known seat still grants control.
         if (existing?.role === "table" && req.tableKey === room.tableKey) existing.canControl = true;
@@ -221,7 +238,7 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
     // socket.io reconnects with a brand-new server-side socket that has no
     // room binding; without this the phone would sit on stale state forever
     // (the CAHDigitalGame "reconnect desync" bug).
-    socket.on("resume", (req, ack) => {
+    socket.on("resume", async (req, ack) => {
       try {
         if (rateLimited(ip)) throw new GameError("RATE_LIMITED");
         const room = rooms.get(String(req?.code ?? ""));
@@ -230,6 +247,11 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
           throw new GameError("ROOM_NOT_FOUND");
         }
         const member = room.seatFor(req?.token);
+        if (member?.memberId) {
+          // Still the same member on this connection? Otherwise the seat keeps its name only.
+          const now = await me;
+          if (now?.memberId !== member.memberId) member.memberId = undefined;
+        }
         if (!member) {
           noteJoinFail(ip);
           throw new GameError("BAD_TOKEN");
@@ -344,7 +366,8 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
     on<{ cardId: string; index: number }>("daub", (room, id, req) => {
       room.daub(id, String(req?.cardId ?? ""), Number(req?.index));
     });
-    on("claimBingo", (room, id) => room.claimBingo(id));
+    // Paper cards (settings.paperBingo): a phone that joined nameless sends { name } with its press.
+    on<{ name?: string } | undefined>("claimBingo", (room, id, req) => room.claimBingo(id, req?.name));
 
     socket.on("disconnect", () => unbind());
   });

@@ -52,6 +52,18 @@ An npm-workspaces monorepo, the same shape as CAHDigitalGame:
   form calls `roomInfo` first so it can hide the name field. Switching a room to paper
   turns seated players into viewers. Switching back leaves viewers as viewers, so they
   have to rejoin with a name to get cards. Card mode is lobby-only.
+  - **BINGO! button on paper cards** (`settings.paperBingo`, the user's request on
+    2026-11-29; **off by default**, the host's "BINGO! button on phones" switch, any time).
+    Phones then join with a name and get a fixed `PaperBingoBar` under the board
+    (`.paper-bingo` shortens `.tv-viewer` by `--paper-bar`; the bar sits above the board's
+    claim overlay so everyone can still press). A press (`claimBingo`, `Room.claimPaper`)
+    makes a `paper: true` claim with no card: first press first, one waiting claim per
+    phone, and it holds the game like a digital claim. The host checks the paper card and
+    confirms or turns it down ("Not a bingo": a 3 s cooldown). A phone that joined before the
+    switch gives its name with its first press. **Confirming doesn't end the game** in
+    either card mode: the host still ends it (the user's choice). Tests:
+    `test/specs/12-paper-bingo.test.mjs`; browser check: the scratchpad
+    `pw/e2e-paperbingo.cjs` via `paperbingo.ps1`.
 - **The main screen can run the game** (requested 2026-11-08). The user's reasoning: a
   host may have **only an iPad that they cast to a TV**, so the draw button has to be on
   the board itself. There are two routes:
@@ -355,6 +367,16 @@ edit anything under GameBroker.
     Text fields need `maxLength`, numbers `inputMode="numeric"` in a **text** field (not
     `type="number"`, which the kit's keys can't edit), and a `<form onSubmit>` so Enter works.
     Bottom-pinned pieces add `var(--bargames-keyboard, 0px)`. Details in BARGAMES.md.
+  - **SDK 0.25.0, venue members** (Bingo 0.10.0, 2026-11-29; the user asked that players
+    can join as their checked-in selves): `"members": { "read": true }`.
+    `whoAmI(socket.request)` in `bargames.ts` (read once per connection; a reconnect is a
+    new handshake) gives `{ memberId, displayName }`. The join form shows "Playing as Ann ·
+    Not you?" (`whoAmI` intent, display name only); a member joins under their display name
+    (made unique: "Ann 2"), gets their own seat back on another device, and `memberId` is
+    kept on the seat (never sent to browsers) and dropped if a later connection is someone
+    else. A confirmed win goes to the box with `reportWin()` → `bg.reportResults` (with the
+    memberId), for the leaderboard. Tests: `test/specs/13-members.test.mjs`. Mock box:
+    `/__bargames/dev/member` makes the browser a pretend member.
   - **Mock box cleanup:** stopping a backgrounded `npx bargames mock-box` can leave its
     node process holding the ports. Check `Get-NetTCPConnection -LocalPort <port>` and
     stop only processes whose command line is in this repo.

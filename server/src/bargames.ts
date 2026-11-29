@@ -24,6 +24,38 @@ export const onBox = bg.connected;
  */
 export const clientIp = (req: IncomingMessage): string => bg.clientIp(req);
 
+/** A venue member behind a connection (SDK 0.22+; the gateway's headers, WebSocket upgrade too). */
+export interface Me {
+  memberId: string;
+  displayName: string;
+}
+
+/**
+ * Who's playing: the checked-in venue member behind this socket's handshake, if any. Off a
+ * box, for a visitor who isn't a member, or if the lookup fails: undefined, and the join form
+ * asks for a name as before. Read once per connection (a reconnect is a new handshake).
+ */
+export async function whoAmI(req: IncomingMessage): Promise<Me | undefined> {
+  if (!onBox) return undefined;
+  try {
+    const m = await bg.member(req);
+    return m ? { memberId: m.memberId, displayName: m.displayName.trim().slice(0, 24) || "Member" } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A confirmed win, for the box's leaderboard (SDK 0.25.0). memberId counts it for a venue
+ * member; the box drops it for anyone it doesn't know. Box only; never blocks the game.
+ */
+export function reportWin(roomCode: string, name: string, memberId?: string): void {
+  if (!onBox) return;
+  void bg
+    .reportResults({ roomCode, results: [{ player: { name, ...(memberId ? { memberId } : {}) }, place: 1 }] })
+    .catch(() => undefined);
+}
+
 /** Display name: the venue's rename on a box, otherwise the game's own GAME_NAME logic. */
 export async function displayName(fallback: string): Promise<string> {
   return onBox ? (await bg.venue()).game.displayName : fallback;

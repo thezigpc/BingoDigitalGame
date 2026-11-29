@@ -427,7 +427,7 @@ export function TableView({ view, skew, act, viewer = false, onHostControls }: P
                 </button>
               </div>
             ) : pending ? (
-              <p className="muted">The host is checking the card…</p>
+              <p className="muted">{pending.paper ? "The host is checking the paper card…" : "The host is checking the card…"}</p>
             ) : (
               <>
                 <p className="muted">Won on call {spotlight.callCount}</p>

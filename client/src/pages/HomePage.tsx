@@ -15,23 +15,44 @@ export function HomePage() {
   const venue = useVenue();
   const [code, setCode] = useState((params.code ?? "").toUpperCase());
   const [name, setName] = useState(lastName());
+  // Bar Games box: the checked-in venue member on this phone ("Playing as Ann"). Null off a
+  // box and for visitors who aren't members; "Not you?" switches back to typing a name.
+  const [me, setMe] = useState<string | null>(null);
+  const [asMember, setAsMember] = useState(true);
+  useEffect(() => {
+    let live = true;
+    call<{ member: { displayName: string } | null }>("whoAmI")
+      .then((r) => live && setMe(r.member?.displayName ?? null))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const playingAs = me && asMember ? me : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const autoTable = useRef(false);
   // Paper-card rooms don't take names, so ask the room before showing the field.
   const [cardMode, setCardMode] = useState<CardMode | null>(null);
+  const [paperBingo, setPaperBingo] = useState(false);
   useEffect(() => {
     setCardMode(null);
+    setPaperBingo(false);
     if (code.length !== 4) return;
     let live = true;
-    call<{ cardMode: CardMode }>("roomInfo", { code })
-      .then((r) => live && setCardMode(r.cardMode))
+    call<{ cardMode: CardMode; paperBingo?: boolean }>("roomInfo", { code })
+      .then((r) => {
+        if (!live) return;
+        setCardMode(r.cardMode);
+        setPaperBingo(r.paperBingo === true);
+      })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [code]);
-  const paper = cardMode === "paper";
+  // A paper room with the BINGO! button (settings.paperBingo) asks for a name like any room.
+  const paper = cardMode === "paper" && !paperBingo;
 
   const enter = (r: JoinResult) => {
     saveSession({ roomCode: r.code, token: r.token, name: r.name, role: r.role });
@@ -73,7 +94,7 @@ export function HomePage() {
         role === "table" ? existing?.role === "table" : existing?.role === "player" || existing?.role === "viewer";
       const token =
         existing?.roomCode === roomCode && (sameRole || (cohostInvite && role === "player")) ? existing.token : undefined;
-      if (role === "player" && !paper) rememberName(name.trim());
+      if (role === "player" && !paper && !playingAs) rememberName(name.trim());
       // The host's "Open Table display" link carries ?key=..., which gives that
       // Table the game controls.
       const tableKey = role === "table" ? (search.get("key") ?? undefined) : undefined;
@@ -85,6 +106,8 @@ export function HomePage() {
           token,
           tableKey,
           cohost: role === "player" ? cohostInvite : undefined,
+          // "Not you?": play under the typed name, not as the checked-in member.
+          asMember: me && !asMember ? false : undefined,
         }),
       );
     });
@@ -163,6 +186,13 @@ export function HomePage() {
           <p className="muted small">
             This game uses paper cards. Join to follow the numbers on your phone. No name needed.
           </p>
+        ) : playingAs ? (
+          <p className="playing-as">
+            Playing as <strong>{playingAs}</strong>{" "}
+            <button type="button" className="link-btn" onClick={() => setAsMember(false)}>
+              Not you?
+            </button>
+          </p>
         ) : (
           <label>
             Your name
@@ -177,7 +207,7 @@ export function HomePage() {
         )}
         <button
           className="btn btn-primary btn-big"
-          disabled={busy || code.length !== 4 || ((!paper || !!cohostInvite) && !name.trim())}
+          disabled={busy || code.length !== 4 || ((!paper || !!cohostInvite) && !playingAs && !name.trim())}
         >
           {cohostInvite ? "Join as co-host" : paper ? "Watch the numbers" : "Join"}
         </button>

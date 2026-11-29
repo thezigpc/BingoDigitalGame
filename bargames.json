@@ -1,10 +1,10 @@
 {
   "id": "bingo",
   "name": "Bingo",
-  "version": "0.9.2",
-  "image": "ghcr.io/thezigpc/bingo:0.9.2",
+  "version": "0.10.0",
+  "image": "ghcr.io/thezigpc/bingo:0.10.0",
   "port": 3002,
-  "sdk": { "version": "0.16.0", "level": 3 },
+  "sdk": { "version": "0.25.0", "level": 3 },
   "routing": { "basePath": true },
   "routes": {
     "player": "/",
@@ -17,6 +17,7 @@
   "commands": ["create_room", "start", "pause", "resume", "next_round", "end", "confirm_claim", "reject_claim", "host_link", "cohost_link", "remove_cohost"],
   "brandable": ["displayName", "tagline"],
   "sessionKinds": ["venue", "patron", "private"],
+  "members": { "read": true },
   "resources": { "memory": "256m", "cpus": 1 },
   "network": { "internet": false },
   "env": { "DATA_DIR": "/data" }

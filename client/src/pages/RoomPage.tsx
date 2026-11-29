@@ -10,6 +10,7 @@ import { useVenue } from "../useVenue";
 import { HostView } from "./HostView";
 import { PlayerView } from "./PlayerView";
 import { TableView } from "./TableView";
+import { PaperBingoBar } from "../components/PaperBingoBar";
 
 /** Runs a server intent, surfacing a rejection as a short-lived toast. */
 export function useAction() {
@@ -145,7 +146,10 @@ export function RoomPage() {
 
 
   return (
-    <div className={`room role-${role}`} data-anim={view.settings.ballAnimation}>
+    <div
+      className={`room role-${role}${role === "viewer" && view.settings.paperBingo ? " paper-bingo" : ""}`}
+      data-anim={view.settings.ballAnimation}
+    >
       {status !== "online" && !boxTv && (
         <div className={`banner ${fullScreenBoard ? "banner-float" : ""}`} role="status">
           {status === "offline" ? "Connection lost. Reconnecting…" : "Connecting…"}
@@ -156,7 +160,8 @@ export function RoomPage() {
           <div className="room-id">
             <span className="room-code">{view.code}</span>
             <span className="muted">
-              {role === "host" ? "Host" : role === "viewer" ? "Paper cards" : view.you.name} · Game {view.gameNumber}
+              {role === "host" ? "Host" : role === "viewer" ? view.you.name || "Paper cards" : view.you.name} · Game{" "}
+              {view.gameNumber}
             </span>
             {role === "cohost" && <span className="badge">Co-host</span>}
           </div>
@@ -195,6 +200,7 @@ export function RoomPage() {
       {role === "player" && <PlayerView view={view} skew={skew} act={act} setToast={setToast} />}
       {role === "table" && <TableView view={view} skew={skew} act={act} />}
       {role === "viewer" && <TableView view={view} skew={skew} act={act} viewer />}
+      {role === "viewer" && view.settings.paperBingo && <PaperBingoBar view={view} act={act} />}
       {toast && (
         <div className="toast" role="alert" onClick={() => setToast(null)}>
           {toast}
