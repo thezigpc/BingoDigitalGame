@@ -9,10 +9,10 @@ and "first joiner hosts" (SDK 0.7.x), the venue's admin password (SDK 0.8.0), an
 running under a path prefix such as `https://<venue>/bingo/` (SDK 0.10.0), and
 announcements placed for phones or TVs at the top or bottom, plus "← Box admin" (SDK 0.11.0).
 
-- **SDK:** 0.25.0, vendored at `vendor/bargames-sdk-0.25.0.tgz` (Bingo 0.10.0: venue members and results).
+- **SDK:** 0.28.1, vendored at `vendor/bargames-sdk-0.28.1.tgz` (Bingo 0.11.0: live captions placed under the board).
 - **Game kit:** 0.10.6, vendored at `vendor/bargames-gamekit-0.10.6.tgz` (the kit repo's
   `dist-pack` build). See "Game kit" below.
-- **Manifest:** [bargames.json](bargames.json), Bingo `0.10.0`, with
+- **Manifest:** [bargames.json](bargames.json), Bingo `0.11.0`, with
   `"routing": { "basePath": true }`.
 
 ```
@@ -837,6 +837,18 @@ not 16) for addresses of 30 characters or fewer. Wider than that squeezed the in
 into the board mid-game, so the width cap has to stay the game's choice (a variable, not a
 hard-coded selector). Asked the kit for a `<JoinAddress>` (and optionally a `<JoinBox>`)
 that every game can use; Bingo adopts it when it ships.
+
+**Live captions placed by Bingo (SDK 0.28.1, Bingo 0.11.0, 2026-12-01).**
+- `"captions": { "place": true }`. On a box, TableView (not phone viewers) calls
+  `watchCaptions` (`useCaptions` in `client/src/components/Captions.tsx`), so the box draws no
+  caption bar over the TV page. Bingo shows the last line plus the partial (dimmer) in a
+  `.caption-strip` under the board; while it shows, `.tv` gives up `--bingo-caption` at the
+  bottom (like a bottom announcement), so nothing is covered in any layout. Hidden on
+  `clear` or after 8 s with no update. The text is never logged. Off a box nothing watches
+  and the page is unchanged.
+- Browser check: the scratchpad `pw/e2e-captions.cjs` via `paperbingo.ps1` (`$env:E2E`): 6
+  layouts x 4 sizes, clear, 8 s quiet, phones untouched. Test by hand on the mock box with
+  `dispatchEvent(new CustomEvent("bargames:caption", { detail: { lines: ["B 12"], at: Date.now() } }))`.
 
 **Venue members, results and the paper BINGO button (SDK 0.25.0, Bingo 0.10.0, 2026-11-29).**
 - `"members": { "read": true }`. `whoAmI()` reads `bg.member(socket.request)` once per

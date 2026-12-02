@@ -377,6 +377,11 @@ edit anything under GameBroker.
     else. A confirmed win goes to the box with `reportWin()` → `bg.reportResults` (with the
     memberId), for the leaderboard. Tests: `test/specs/13-members.test.mjs`. Mock box:
     `/__bargames/dev/member` makes the browser a pretend member.
+  - **SDK 0.28.1, live captions** (Bingo 0.11.0, 2026-12-01, GameBroker's request):
+    `"captions": { "place": true }`. On a box the TV page watches captions of the caller's
+    mic (`useCaptions`, `components/Captions.tsx`) and shows them in a strip under the board;
+    `.tv` shrinks by `--bingo-caption` while it shows, so it covers nothing. Never log the
+    text. Details and the browser check in BARGAMES.md.
   - **Mock box cleanup:** stopping a backgrounded `npx bargames mock-box` can leave its
     node process holding the ports. Check `Get-NetTCPConnection -LocalPort <port>` and
     stop only processes whose command line is in this repo.

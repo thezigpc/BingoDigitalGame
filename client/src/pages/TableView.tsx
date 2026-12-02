@@ -8,6 +8,7 @@ import { JoinAddress } from "@bargames/gamekit/client";
 import { useGameName } from "../useGameName";
 import { useVenue } from "../useVenue";
 import { RoomDisplayPicker } from "../components/DisplayPicker";
+import { CaptionStrip, useCaptions } from "../components/Captions";
 import type { Act } from "./RoomPage";
 
 /**
@@ -57,6 +58,8 @@ export function TableView({ view, skew, act, viewer = false, onHostControls }: P
   const gameName = useGameName();
   const venue = useVenue();
   const venueLogo = isOnBox(venue) ? venue.game.theme.logoUrl : undefined;
+  // Live captions of the caller's mic, placed under the board (box only, never on phones).
+  const captions = useCaptions(isOnBox(venue) && !viewer);
   const playing = view.phase === "playing";
   const control = view.you.canControl && !viewer;
   // A box's TV: a kiosk browser with the mouse hidden, already full screen.
@@ -156,6 +159,7 @@ export function TableView({ view, skew, act, viewer = false, onHostControls }: P
     view.pattern.id,
     view.phase,
     viewer,
+    captions ? "cc" : "",
   ].join("|");
   useLayoutEffect(() => setFit(Infinity), [fitKey]);
   useEffect(() => {
@@ -213,239 +217,243 @@ export function TableView({ view, skew, act, viewer = false, onHostControls }: P
     `board-${onPick ? "fill" : view.settings.boardFit}`,
     showJoin ? "" : "no-join",
     view.settings.showRecent ? "" : "hide-recent",
+    captions ? "captions-on" : "",
   ]
     .filter(Boolean)
     .join(" ");
   // ⛶ is always offered (see fullscreen.ts). Phone viewers get it in the room header.
 
   return (
-    <main ref={tvRef} className={tvClass} style={tvStyle}>
-      <section className="tv-top">
-        <div className="tv-ball">
-          {playing && current ? (
-            <Ball key={current} n={current} isNew />
-          ) : (
-            <div className="tv-ready">
-              <span>Game</span>
-              <strong>{view.gameNumber}</strong>
-            </div>
-          )}
-        </div>
-
-        <div className="tv-info">
-          <div className="tv-title">
-            {!viewer && venueLogo && <img className="tv-logo" src={venueLogo} alt="" />}
-            {!viewer && <span>{gameName}</span>}
-            <span className="muted">Game {view.gameNumber}</span>
-            <span className="tv-tools">
-              {onHostControls && (
-                <button
-                  className="btn btn-ghost tv-tool"
-                  onClick={onHostControls}
-                  aria-label="Host controls"
-                  title="Host controls"
-                >
-                  ⚙
-                </button>
-              )}
-              {!viewer && !boxTv && (
-                <button
-                  className="btn btn-ghost tv-tool"
-                  onClick={toggleFullscreen}
-                  aria-label="Full screen"
-                  title="Full screen"
-                >
-                  ⛶
-                </button>
-              )}
-              {control && (
-                <button
-                  className={`btn btn-ghost tv-tool ${showMenu ? "on" : ""}`}
-                  onClick={() => setShowMenu((s) => !s)}
-                  aria-expanded={showMenu}
-                  aria-label="Menu"
-                  title="Menu: layout, theme, full screen"
-                >
-                  ☰
-                </button>
-              )}
-            </span>
-          </div>
-          <div className="tv-stats">
-            {playing ? (
-              <>
-                <span>
-                  <strong>{view.called.length}</strong> / {MAX_BALL} called
-                </span>
-                {view.paused ? <span className="tag">Paused</span> : <Countdown at={view.nextCallAt} skew={skew} />}
-              </>
+    <>
+      <main ref={tvRef} className={tvClass} style={tvStyle}>
+        <section className="tv-top">
+          <div className="tv-ball">
+            {playing && current ? (
+              <Ball key={current} n={current} isNew />
             ) : (
-              <span>
-                Get ready!
-                {view.settings.cardMode === "digital" && ` ${view.players.length} playing.`}
+              <div className="tv-ready">
+                <span>Game</span>
+                <strong>{view.gameNumber}</strong>
+              </div>
+            )}
+          </div>
+
+          <div className="tv-info">
+            <div className="tv-title">
+              {!viewer && venueLogo && <img className="tv-logo" src={venueLogo} alt="" />}
+              {!viewer && <span>{gameName}</span>}
+              <span className="muted">Game {view.gameNumber}</span>
+              <span className="tv-tools">
+                {onHostControls && (
+                  <button
+                    className="btn btn-ghost tv-tool"
+                    onClick={onHostControls}
+                    aria-label="Host controls"
+                    title="Host controls"
+                  >
+                    ⚙
+                  </button>
+                )}
+                {!viewer && !boxTv && (
+                  <button
+                    className="btn btn-ghost tv-tool"
+                    onClick={toggleFullscreen}
+                    aria-label="Full screen"
+                    title="Full screen"
+                  >
+                    ⛶
+                  </button>
+                )}
+                {control && (
+                  <button
+                    className={`btn btn-ghost tv-tool ${showMenu ? "on" : ""}`}
+                    onClick={() => setShowMenu((s) => !s)}
+                    aria-expanded={showMenu}
+                    aria-label="Menu"
+                    title="Menu: layout, theme, full screen"
+                  >
+                    ☰
+                  </button>
+                )}
+              </span>
+            </div>
+            <div className="tv-stats">
+              {playing ? (
+                <>
+                  <span>
+                    <strong>{view.called.length}</strong> / {MAX_BALL} called
+                  </span>
+                  {view.paused ? <span className="tag">Paused</span> : <Countdown at={view.nextCallAt} skew={skew} />}
+                </>
+              ) : (
+                <span>
+                  Get ready!
+                  {view.settings.cardMode === "digital" && ` ${view.players.length} playing.`}
+                </span>
+              )}
+            </div>
+            {playing && previous.length > 0 && (
+              <div className="tv-recent" aria-label="Previous calls">
+                {previous.map((n) => (
+                  <Ball key={n} n={n} size="sm" />
+                ))}
+              </div>
+            )}
+            {viewer && view.settings.cardMode === "digital" && (
+              <p className="muted tv-note">
+                The host switched this game to phone cards. To get a card, leave and join again with your name.
+              </p>
+            )}
+            {control && (
+              <div className="tv-controls">
+                {playing ? (
+                  <>
+                    {!machine && (
+                    <button
+                      className="btn btn-primary tv-call"
+                      disabled={ballsLeft === 0}
+                      onClick={() => act("callNext")}
+                    >
+                      {ballsLeft > 0 ? "Call next ball" : view.called.length < MAX_BALL ? "No balls left for this pattern" : "All balls called"}
+                    </button>
+                    )}
+                    {view.settings.autoCall && !machine && (
+                      <button className="btn btn-secondary" onClick={() => act("setPaused", !view.paused)}>
+                        {view.paused ? "Resume" : "Pause"}
+                      </button>
+                    )}
+                    <button className="btn btn-secondary" onClick={newGame}>
+                      New game
+                    </button>
+                    <button className="btn btn-ghost" onClick={endGame}>
+                      End game
+                    </button>
+                  </>
+                ) : (
+                  <button className="btn btn-primary tv-call" onClick={() => act("startGame")}>
+                    Start game {view.gameNumber}
+                  </button>
+                )}
+              </div>
+            )}
+            {control && playing && (
+              <span className="muted tv-hint">
+                {machine ? "Tap each number on the board as it comes out of the machine" : "Space or → calls the next ball"}
               </span>
             )}
           </div>
-          {playing && previous.length > 0 && (
-            <div className="tv-recent" aria-label="Previous calls">
-              {previous.map((n) => (
-                <Ball key={n} n={n} size="sm" />
-              ))}
+
+          <div ref={boxRef} className="tv-pattern" style={patternStyle}>
+            {control ? (
+              <button
+                className="tv-pattern-btn"
+                onClick={() => setShowPicker(true)}
+                aria-label={`Pattern: ${view.pattern.name}. Tap to change it.`}
+                title="Tap to change the pattern"
+              >
+                <PatternCard pattern={view.pattern} size="tv" editable />
+              </button>
+            ) : (
+              <PatternCard pattern={view.pattern} size="tv" />
+            )}
+            {winners.length > 0 && view.settings.cardMode === "digital" && (
+              <div className="tv-winners">🏆 {winners.map((w) => w.playerName).join(", ")}</div>
+            )}
+          </div>
+
+          {showJoin && (
+            <div className={`tv-join${joinAddress.length <= 30 ? " join-wide" : ""}`}>
+              <QrCode text={url} size={200} />
+              <div className="tv-join-text">
+                {/* The kit's JoinAddress: breaks after "." and "/", shrinks long addresses, never
+                    overflows. Kit defaults on purpose: minScale 0.8 widened the box and pushed
+                    the info column into the board in Easy and Stacked (0.8.4 check). */}
+                <JoinAddress url={joinAddress} className="muted" />
+                <span className="big-code">{view.code}</span>
+              </div>
             </div>
           )}
-          {viewer && view.settings.cardMode === "digital" && (
-            <p className="muted tv-note">
-              The host switched this game to phone cards. To get a card, leave and join again with your name.
-            </p>
-          )}
-          {control && (
-            <div className="tv-controls">
-              {playing ? (
-                <>
-                  {!machine && (
-                  <button
-                    className="btn btn-primary tv-call"
-                    disabled={ballsLeft === 0}
-                    onClick={() => act("callNext")}
-                  >
-                    {ballsLeft > 0 ? "Call next ball" : view.called.length < MAX_BALL ? "No balls left for this pattern" : "All balls called"}
-                  </button>
-                  )}
-                  {view.settings.autoCall && !machine && (
-                    <button className="btn btn-secondary" onClick={() => act("setPaused", !view.paused)}>
-                      {view.paused ? "Resume" : "Pause"}
-                    </button>
-                  )}
-                  <button className="btn btn-secondary" onClick={newGame}>
-                    New game
-                  </button>
-                  <button className="btn btn-ghost" onClick={endGame}>
-                    End game
-                  </button>
-                </>
-              ) : (
-                <button className="btn btn-primary tv-call" onClick={() => act("startGame")}>
-                  Start game {view.gameNumber}
+        </section>
+
+        <section className="tv-board">
+          <BallBoard called={view.called} skip={skippedRows(view)} onPick={onPick} />
+        </section>
+
+        {showPicker && control && <PatternPicker view={view} act={act} onClose={() => setShowPicker(false)} />}
+
+        {showMenu && control && (
+          <div className="tv-menu panel" role="dialog" aria-label="Board menu">
+            <div className="admin-row">
+              <h2>Board</h2>
+              <button className="btn btn-small btn-primary" onClick={() => setShowMenu(false)}>
+                Done
+              </button>
+            </div>
+            <div className="row">
+              <button className="btn btn-secondary btn-small" onClick={toggleFullscreen}>
+                ⛶ Full screen
+              </button>
+              {onHostControls && view.you.role === "host" && (
+                <button className="btn btn-danger btn-small" onClick={closeRoom}>
+                  Close room
                 </button>
               )}
             </div>
-          )}
-          {control && playing && (
-            <span className="muted tv-hint">
-              {machine ? "Tap each number on the board as it comes out of the machine" : "Space or → calls the next ball"}
-            </span>
-          )}
-        </div>
+            <h3 className="subhead">Layout and animation</h3>
+            <RoomDisplayPicker view={view} act={act} compact />
+          </div>
+        )}
 
-        <div ref={boxRef} className="tv-pattern" style={patternStyle}>
-          {control ? (
-            <button
-              className="tv-pattern-btn"
-              onClick={() => setShowPicker(true)}
-              aria-label={`Pattern: ${view.pattern.name}. Tap to change it.`}
-              title="Tap to change the pattern"
-            >
-              <PatternCard pattern={view.pattern} size="tv" editable />
-            </button>
-          ) : (
-            <PatternCard pattern={view.pattern} size="tv" />
-          )}
-          {winners.length > 0 && view.settings.cardMode === "digital" && (
-            <div className="tv-winners">🏆 {winners.map((w) => w.playerName).join(", ")}</div>
-          )}
-        </div>
-
-        {showJoin && (
-          <div className={`tv-join${joinAddress.length <= 30 ? " join-wide" : ""}`}>
-            <QrCode text={url} size={200} />
-            <div className="tv-join-text">
-              {/* The kit's JoinAddress: breaks after "." and "/", shrinks long addresses, never
-                  overflows. Kit defaults on purpose: minScale 0.8 widened the box and pushed
-                  the info column into the board in Easy and Stacked (0.8.4 check). */}
-              <JoinAddress url={joinAddress} className="muted" />
-              <span className="big-code">{view.code}</span>
+        {spotlight && (
+          <div className={`table-overlay ${pending ? "checking" : "won"}`}>
+            <div className="overlay-box">
+              <h1>{pending ? "BINGO!" : "Winner!"}</h1>
+              <h2>{spotlight.playerName}</h2>
+              {spotlight.cells && (
+                <CardGrid
+                  cells={spotlight.cells}
+                  marked={new Set(spotlight.cells.flatMap((n, i) => (calledSet.has(n) ? [i] : [])))}
+                  highlight={new Set(spotlight.winningMask ?? [])}
+                  serial={spotlight.cardId ?? undefined}
+                />
+              )}
+              {pending && control ? (
+                <div className="row center-row">
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => act("resolveClaim", { claimId: pending.id, confirm: true })}
+                  >
+                    Confirm winner
+                  </button>
+                  <button
+                    className="btn btn-ghost"
+                    onClick={() => act("resolveClaim", { claimId: pending.id, confirm: false })}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              ) : pending ? (
+                <p className="muted">{pending.paper ? "The host is checking the paper card…" : "The host is checking the card…"}</p>
+              ) : (
+                <>
+                  <p className="muted">Won on call {spotlight.callCount}</p>
+                  {control && (
+                    <div className="row center-row">
+                      <button className="btn btn-primary" onClick={newGame}>
+                        New game
+                      </button>
+                      <button className="btn btn-ghost" onClick={() => setShownWinner(null)}>
+                        Keep playing
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
         )}
-      </section>
-
-      <section className="tv-board">
-        <BallBoard called={view.called} skip={skippedRows(view)} onPick={onPick} />
-      </section>
-
-      {showPicker && control && <PatternPicker view={view} act={act} onClose={() => setShowPicker(false)} />}
-
-      {showMenu && control && (
-        <div className="tv-menu panel" role="dialog" aria-label="Board menu">
-          <div className="admin-row">
-            <h2>Board</h2>
-            <button className="btn btn-small btn-primary" onClick={() => setShowMenu(false)}>
-              Done
-            </button>
-          </div>
-          <div className="row">
-            <button className="btn btn-secondary btn-small" onClick={toggleFullscreen}>
-              ⛶ Full screen
-            </button>
-            {onHostControls && view.you.role === "host" && (
-              <button className="btn btn-danger btn-small" onClick={closeRoom}>
-                Close room
-              </button>
-            )}
-          </div>
-          <h3 className="subhead">Layout and animation</h3>
-          <RoomDisplayPicker view={view} act={act} compact />
-        </div>
-      )}
-
-      {spotlight && (
-        <div className={`table-overlay ${pending ? "checking" : "won"}`}>
-          <div className="overlay-box">
-            <h1>{pending ? "BINGO!" : "Winner!"}</h1>
-            <h2>{spotlight.playerName}</h2>
-            {spotlight.cells && (
-              <CardGrid
-                cells={spotlight.cells}
-                marked={new Set(spotlight.cells.flatMap((n, i) => (calledSet.has(n) ? [i] : [])))}
-                highlight={new Set(spotlight.winningMask ?? [])}
-                serial={spotlight.cardId ?? undefined}
-              />
-            )}
-            {pending && control ? (
-              <div className="row center-row">
-                <button
-                  className="btn btn-primary"
-                  onClick={() => act("resolveClaim", { claimId: pending.id, confirm: true })}
-                >
-                  Confirm winner
-                </button>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => act("resolveClaim", { claimId: pending.id, confirm: false })}
-                >
-                  Dismiss
-                </button>
-              </div>
-            ) : pending ? (
-              <p className="muted">{pending.paper ? "The host is checking the paper card…" : "The host is checking the card…"}</p>
-            ) : (
-              <>
-                <p className="muted">Won on call {spotlight.callCount}</p>
-                {control && (
-                  <div className="row center-row">
-                    <button className="btn btn-primary" onClick={newGame}>
-                      New game
-                    </button>
-                    <button className="btn btn-ghost" onClick={() => setShownWinner(null)}>
-                      Keep playing
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      )}
-    </main>
+      </main>
+      {captions && <CaptionStrip text={captions} />}
+    </>
   );
 }
