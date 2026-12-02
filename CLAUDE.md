@@ -382,6 +382,10 @@ edit anything under GameBroker.
     mic (`useCaptions`, `components/Captions.tsx`) and shows them in a strip under the board;
     `.tv` shrinks by `--bingo-caption` while it shows, so it covers nothing. Never log the
     text. Details and the browser check in BARGAMES.md.
+  - **SDK 0.29.0, captions follow the room** (Bingo 0.12.0, 2026-12-01): the host's
+    "Captions on the TVs" switch (`CaptionsPanel`, host only, box only) has the server call
+    `bg.captions.follow`/`unfollow`/`target`; never unfollow on close (the box does). The TV
+    strip applies the venue's caption style (caps, small/large). Details in BARGAMES.md.
   - **Mock box cleanup:** stopping a backgrounded `npx bargames mock-box` can leave its
     node process holding the ports. Check `Get-NetTCPConnection -LocalPort <port>` and
     stop only processes whose command line is in this repo.

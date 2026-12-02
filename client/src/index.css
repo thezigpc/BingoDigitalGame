@@ -2318,7 +2318,8 @@ button.card-cell {
    numbers. Never shown off a box or on phones. */
 .tv.captions-on,
 .caption-strip {
-  --cap-font: clamp(18px, 3.6vh, 56px);
+  /* The venue's caption size (SDK 0.29.0): small 0.75x, large 1.4x. */
+  --cap-font: calc(clamp(18px, 3.6vh, 56px) * var(--cap-scale, 1));
   --bingo-caption: calc(var(--cap-font) * 2.5 + 1vh);
 }
 .caption-strip {
@@ -2347,4 +2348,13 @@ button.card-cell {
 }
 .caption-partial {
   opacity: 0.7;
+}
+.cap-small {
+  --cap-scale: 0.75;
+}
+.cap-large {
+  --cap-scale: 1.4;
+}
+.caption-strip.cap-caps {
+  text-transform: uppercase;
 }

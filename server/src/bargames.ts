@@ -4,9 +4,9 @@
 // the game behaves exactly as before: that's guaranteed by the SDK.
 
 import { wireBarGames } from "@bargames/gamekit/bargames";
-import { createBarGames, type CommandResult } from "@bargames/sdk/server";
+import { AudioUnavailable, createBarGames, type CaptionTarget, type CommandResult } from "@bargames/sdk/server";
 import type { IncomingMessage } from "node:http";
-import { DEFAULT_GAME_NAME } from "@bingo/shared";
+import { DEFAULT_GAME_NAME, type CaptionsState } from "@bingo/shared";
 import { createVenueRoom, type Rooms } from "./rooms/registry.js";
 import { cohostPath, hostPath, type Room } from "./rooms/Room.js";
 
@@ -84,6 +84,42 @@ export const tvs = {
   stop: (req: unknown) => {
     const { ids, pin } = castArgs(req);
     return ids.length ? bg.stopCast(ids, { pin }) : Promise.resolve({ ok: false, message: "Pick a TV first." });
+  },
+};
+
+const NO_CAPTIONS: CaptionsState = { available: false, on: false, active: false, tvs: 0 };
+const captionsOf = (t: CaptionTarget): CaptionsState => ({
+  available: true,
+  on: t.mine === true,
+  active: t.active,
+  tvs: t.tvs.length,
+});
+
+/**
+ * Live captions of the caller's mic on the TVs showing a room (SDK 0.29.0, manifest
+ * captions.follow): the host's "Captions on the TVs" switch. Callers check the room's host
+ * first. Off a box (AudioUnavailable) the switch is hidden. Never unfollow when a room ends:
+ * the box does that on room_closed.
+ */
+export const captions = {
+  state: async (room: Room): Promise<CaptionsState> => {
+    if (!onBox) return NO_CAPTIONS;
+    try {
+      return captionsOf(await bg.captions.target(room.code));
+    } catch {
+      // AudioUnavailable, or a box that doesn't do this: no switch.
+      return NO_CAPTIONS;
+    }
+  },
+  set: async (room: Room, on: boolean): Promise<CaptionsState> => {
+    if (!onBox) return NO_CAPTIONS;
+    try {
+      return captionsOf(await (on ? bg.captions.follow(room.code) : bg.captions.unfollow(room.code)));
+    } catch (err) {
+      if (err instanceof AudioUnavailable) return NO_CAPTIONS;
+      const now = await captions.state(room);
+      return { ...now, message: err instanceof Error && err.message ? err.message.slice(0, 200) : "The box said no." };
+    }
   },
 };
 

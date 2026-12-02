@@ -8,7 +8,7 @@ import { JoinAddress } from "@bargames/gamekit/client";
 import { useGameName } from "../useGameName";
 import { useVenue } from "../useVenue";
 import { RoomDisplayPicker } from "../components/DisplayPicker";
-import { CaptionStrip, useCaptions } from "../components/Captions";
+import { CaptionStrip, captionClasses, useCaptions } from "../components/Captions";
 import type { Act } from "./RoomPage";
 
 /**
@@ -159,7 +159,7 @@ export function TableView({ view, skew, act, viewer = false, onHostControls }: P
     view.pattern.id,
     view.phase,
     viewer,
-    captions ? "cc" : "",
+    captions ? `cc ${captionClasses(captions)}` : "",
   ].join("|");
   useLayoutEffect(() => setFit(Infinity), [fitKey]);
   useEffect(() => {
@@ -217,7 +217,7 @@ export function TableView({ view, skew, act, viewer = false, onHostControls }: P
     `board-${onPick ? "fill" : view.settings.boardFit}`,
     showJoin ? "" : "no-join",
     view.settings.showRecent ? "" : "hide-recent",
-    captions ? "captions-on" : "",
+    captions ? `captions-on ${captionClasses(captions)}` : "",
   ]
     .filter(Boolean)
     .join(" ");

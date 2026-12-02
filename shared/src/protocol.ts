@@ -347,6 +347,20 @@ export interface TvCastResult {
   results?: Record<string, { ok: boolean; message?: string; needsCode?: boolean }>;
 }
 
+/**
+ * Live captions on the TVs showing this room (Bar Games box 0.42.0, SDK 0.29.0). available
+ * false (always, off a box): hide the switch. on: captions follow this room. active: a
+ * captioning app is running. tvs: how many TVs get captions now.
+ */
+export interface CaptionsState {
+  available: boolean;
+  on: boolean;
+  active: boolean;
+  tvs: number;
+  /** Why the last change didn't happen (the box's words). */
+  message?: string;
+}
+
 export interface ClientToServerEvents {
   createRoom: (req: { name?: string; display?: Partial<DisplaySettings> }, ack: Ack<JoinResult>) => void;
   /** Lets the join form know whether to ask for a name. */
@@ -372,6 +386,9 @@ export interface ClientToServerEvents {
   listTvs: (ack: Ack<{ tvs: TvTargets }>) => void;
   castToTvs: (req: { ids: string[]; pin?: string }, ack: Ack<{ result: TvCastResult }>) => void;
   stopTvs: (req: { ids: string[]; pin?: string }, ack: Ack<{ result: TvCastResult }>) => void;
+  /** Host only, box only: the "Captions on the TVs" switch. */
+  captionsState: (ack: Ack<{ captions: CaptionsState }>) => void;
+  setCaptions: (req: { on: boolean }, ack: Ack<{ captions: CaptionsState }>) => void;
 
   // host, or a Table display with control
   startGame: (ack: Ack) => void;

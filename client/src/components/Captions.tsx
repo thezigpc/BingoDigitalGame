@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { watchCaptions } from "@bargames/sdk/client";
 
-/** What the strip shows: the last finished line, and the line in progress. */
+/** What the strip shows: the last finished line, the line in progress, and the venue's style. */
 export interface CaptionText {
   last: string;
   partial: string;
+  /** SDK 0.29.0: the venue's caption style (ALL CAPS, and small / medium / large). */
+  caps: boolean;
+  size: "small" | "medium" | "large";
 }
+
+/** Classes for the venue's caption style, on both `.tv` (the room it makes) and the strip. */
+export const captionClasses = (t: CaptionText) =>
+  [t.caps ? "cap-caps" : "", t.size !== "medium" ? `cap-${t.size}` : ""].filter(Boolean).join(" ");
 
 /** Hide the strip when no update has come for this long (the box's own bar fades after 8 s too). */
 const QUIET_MS = 8000;
@@ -27,7 +34,8 @@ export function useCaptions(on: boolean): CaptionText | null {
       const last = f.lines.at(-1)?.trim() ?? "";
       const partial = f.partial?.trim() ?? "";
       if (f.clear || (!last && !partial)) return setText(null);
-      setText({ last, partial });
+      const size = f.style?.size === "small" || f.style?.size === "large" ? f.style.size : "medium";
+      setText({ last, partial, caps: f.style?.caps === true, size });
       quiet = setTimeout(() => setText(null), QUIET_MS);
     });
     return () => {
@@ -45,7 +53,7 @@ export function useCaptions(on: boolean): CaptionText | null {
  */
 export function CaptionStrip({ text }: { text: CaptionText }) {
   return (
-    <div className="caption-strip" role="status" aria-live="polite">
+    <div className={`caption-strip ${captionClasses(text)}`} role="status" aria-live="polite">
       <p>
         {text.last}
         {text.last && text.partial ? " " : ""}

@@ -26,6 +26,7 @@ import {
 import type { Act } from "./RoomPage";
 import { RoomDisplayPicker } from "../components/DisplayPicker";
 import { TvsPanel } from "../components/TvsPanel";
+import { CaptionsPanel } from "../components/CaptionsPanel";
 import { useVenue } from "../useVenue";
 
 interface Props {
@@ -166,6 +167,7 @@ export function HostView({ view, skew, act, onShowBoard }: Props) {
       <PlayersPanel view={view} act={act} isHost={isHost} />
       {isHost && <CohostsPanel view={view} act={act} />}
       {isHost && <TvsPanel code={view.code} />}
+      {isHost && <CaptionsPanel />}
       <TablesPanel view={view} act={act} onShowBoard={onShowBoard} isHost={isHost} />
       <InvitePanel code={view.code} />
     </main>

@@ -10,7 +10,7 @@ import {
   type ServerToClientEvents,
 } from "@bingo/shared";
 import { getAdminSettings } from "../admin/settings.js";
-import { clientIp, HOST_CLOSE_REASON, tvs, whoAmI } from "../bargames.js";
+import { captions, clientIp, HOST_CLOSE_REASON, tvs, whoAmI } from "../bargames.js";
 import { GameError } from "../rooms/errors.js";
 import { cohostPath, type Member, type Room } from "../rooms/Room.js";
 import type { Rooms } from "../rooms/registry.js";
@@ -143,6 +143,13 @@ export function registerSocketHandlers(io: IO, rooms: Rooms): void {
       const result = await tvs.cast(room, req);
       log.info("room", "cast to TVs", { code: room.code, ok: result.ok });
       return { result };
+    });
+    // Captions on the TVs showing this room (box only; off a box: available false).
+    onHostAsync("captionsState", async (room) => ({ captions: await captions.state(room) }));
+    onHostAsync<{ on?: unknown } | undefined>("setCaptions", async (room, req) => {
+      const result = await captions.set(room, req?.on === true);
+      log.info("room", "captions", { code: room.code, on: result.on, available: result.available });
+      return { captions: result };
     });
     onHostAsync("stopTvs", async (room, req) => {
       const result = await tvs.stop(req);

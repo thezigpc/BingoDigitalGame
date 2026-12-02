@@ -9,10 +9,10 @@ and "first joiner hosts" (SDK 0.7.x), the venue's admin password (SDK 0.8.0), an
 running under a path prefix such as `https://<venue>/bingo/` (SDK 0.10.0), and
 announcements placed for phones or TVs at the top or bottom, plus "← Box admin" (SDK 0.11.0).
 
-- **SDK:** 0.28.1, vendored at `vendor/bargames-sdk-0.28.1.tgz` (Bingo 0.11.0: live captions placed under the board).
+- **SDK:** 0.29.0, vendored at `vendor/bargames-sdk-0.29.0.tgz` (Bingo 0.12.0: the host's "Captions on the TVs" switch).
 - **Game kit:** 0.10.6, vendored at `vendor/bargames-gamekit-0.10.6.tgz` (the kit repo's
   `dist-pack` build). See "Game kit" below.
-- **Manifest:** [bargames.json](bargames.json), Bingo `0.11.0`, with
+- **Manifest:** [bargames.json](bargames.json), Bingo `0.12.0`, with
   `"routing": { "basePath": true }`.
 
 ```
@@ -837,6 +837,21 @@ not 16) for addresses of 30 characters or fewer. Wider than that squeezed the in
 into the board mid-game, so the width cap has to stay the game's choice (a variable, not a
 hard-coded selector). Asked the kit for a `<JoinAddress>` (and optionally a `<JoinBox>`)
 that every game can use; Bingo adopts it when it ships.
+
+**Captions follow the room (SDK 0.29.0, box 0.42.0, Bingo 0.12.0, 2026-12-01).**
+- Box 0.42.0 captions only the TVs the venue switched on, plus the TVs showing a room whose host
+  chose captions. `"captions": { "place": true, "follow": true }`.
+- Host only (`requireHost`): the "Captions on the TVs" switch (`CaptionsPanel`, under Venue TVs)
+  sends `setCaptions { on }`. The server calls `bg.captions.follow` / `unfollow(roomCode)`
+  (`captions` in `bargames.ts`); `captionsState` reads `bg.captions.target(roomCode)`. On =
+  `mine`; the status says "this room isn't on a TV yet" (no tvs) or "no captioning app is
+  running" (`active` false). The panel re-reads every 15 s. The box's refusal shows under it.
+- Never unfollow on close: the box ends it on `room_closed`. Off a box (AudioUnavailable) the
+  server answers `available: false` and the switch is hidden.
+- The TV strip follows the venue's caption style from the frames: `cap-caps` (uppercase),
+  `cap-small` 0.75x / `cap-large` 1.4x (`--cap-scale`, on both `.tv` and the strip).
+- Tests: `test/specs/14-captions.test.mjs` (fake core). Browser: the scratchpad
+  `pw/e2e-captions2.cjs` (switch, style) and `pw/e2e-captions.cjs` (placement).
 
 **Live captions placed by Bingo (SDK 0.28.1, Bingo 0.11.0, 2026-12-01).**
 - `"captions": { "place": true }`. On a box, TableView (not phone viewers) calls
