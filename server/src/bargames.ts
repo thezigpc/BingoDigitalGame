@@ -87,12 +87,13 @@ export const tvs = {
   },
 };
 
-const NO_CAPTIONS: CaptionsState = { available: false, on: false, active: false, tvs: 0 };
+const NO_CAPTIONS: CaptionsState = { available: false, on: false, active: false, tvs: 0, ready: false };
 const captionsOf = (t: CaptionTarget): CaptionsState => ({
   available: true,
   on: t.mine === true,
   active: t.active,
   tvs: t.tvs.length,
+  ready: t.available !== false,
 });
 
 /**

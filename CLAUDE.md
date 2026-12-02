@@ -385,7 +385,8 @@ edit anything under GameBroker.
   - **SDK 0.29.0, captions follow the room** (Bingo 0.12.0, 2026-12-01): the host's
     "Captions on the TVs" switch (`CaptionsPanel`, host only, box only) has the server call
     `bg.captions.follow`/`unfollow`/`target`; never unfollow on close (the box does). The TV
-    strip applies the venue's caption style (caps, small/large). Details in BARGAMES.md.
+    strip applies the venue's caption style (caps, small/large). 0.12.1 (SDK 0.30.0): the
+    switch hides when the box can't caption (`ready`). Details in BARGAMES.md.
   - **Mock box cleanup:** stopping a backgrounded `npx bargames mock-box` can leave its
     node process holding the ports. Check `Get-NetTCPConnection -LocalPort <port>` and
     stop only processes whose command line is in this repo.

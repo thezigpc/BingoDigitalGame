@@ -33,7 +33,9 @@ export function CaptionsPanel() {
     };
   }, [onBox]);
 
-  if (!onBox || !state?.available) return null;
+  // The box can't caption now (no captioning app ready, or staff switched it off): hide the
+  // switch, unless this room has captions on, which stays as it is, shown disabled.
+  if (!onBox || !state?.available || (!state.ready && !state.on)) return null;
 
   const toggle = async (on: boolean) => {
     setBusy(true);
@@ -49,20 +51,22 @@ export function CaptionsPanel() {
     }
   };
 
-  const status = !state.on
-    ? "Off: the TVs showing this room don't show captions (unless the venue turned them on)."
-    : state.tvs === 0
-      ? "On, but this room isn't on a TV yet."
-      : !state.active
-        ? `On for ${state.tvs === 1 ? "1 TV" : `${state.tvs} TVs`}, but no captioning app is running.`
-        : `On: captions show on ${state.tvs === 1 ? "1 TV" : `${state.tvs} TVs`}.`;
+  const status = !state.ready
+    ? "Captions aren't available right now."
+    : !state.on
+      ? "Off: the TVs showing this room don't show captions (unless the venue turned them on)."
+      : state.tvs === 0
+        ? "On, but this room isn't on a TV yet."
+        : !state.active
+          ? `On for ${state.tvs === 1 ? "1 TV" : `${state.tvs} TVs`}, but no captioning app is running.`
+          : `On: captions show on ${state.tvs === 1 ? "1 TV" : `${state.tvs} TVs`}.`;
 
   return (
     <section className="panel">
       <h2>Captions</h2>
       <div className="setting">
         <label className="switch">
-          <input type="checkbox" checked={state.on} disabled={busy} onChange={(e) => void toggle(e.target.checked)} />
+          <input type="checkbox" checked={state.on} disabled={busy || !state.ready} onChange={(e) => void toggle(e.target.checked)} />
           Captions on the TVs
         </label>
       </div>

@@ -13,6 +13,7 @@ async function fakeCore() {
   const calls = [];
   let following = null;
   let refuse = false;
+  let available; // undefined: an older box that leaves it out
   const tvsFor = (room) => (room === "CAST" ? ["bar"] : following === room ? ["bar", "patio"] : []);
   const srv = http.createServer((req, res) => {
     let body = "";
@@ -26,6 +27,7 @@ async function fakeCore() {
         mine: following === room,
         tvs: following ? tvsFor(following) : [],
         active: false,
+        ...(available === undefined ? {} : { available }),
       });
       if (url.pathname === "/internal/captions/follow") {
         const b = JSON.parse(body);
@@ -47,6 +49,7 @@ async function fakeCore() {
     url: `http://127.0.0.1:${srv.address().port}`,
     calls,
     refuse: (v) => (refuse = v),
+    available: (v) => (available = v),
     close: () => new Promise((r) => srv.close(r)),
   };
 }
@@ -66,7 +69,7 @@ describe("captions on the TVs (box)", () => {
     const host = await server.client();
     const { code } = await host.ok("createRoom", { name: "Host" });
     let { captions } = await host.ok("captionsState");
-    assert.deepEqual(captions, { available: true, on: false, active: false, tvs: 0 });
+    assert.deepEqual(captions, { available: true, on: false, active: false, tvs: 0, ready: true }, "missing available: ready");
     ({ captions } = await host.ok("setCaptions", { on: true }));
     assert.equal(captions.on, true);
     assert.equal(captions.tvs, 2);
@@ -89,6 +92,16 @@ describe("captions on the TVs (box)", () => {
     assert.equal(captions.on, false);
     assert.match(captions.message ?? "", /aren't allowed/);
     core.refuse(false);
+
+    // The box can't caption now (SDK 0.29.3): ready false, and the follow state is kept.
+    await host.ok("setCaptions", { on: true });
+    core.available(false);
+    ({ captions } = await host.ok("captionsState"));
+    assert.equal(captions.ready, false);
+    assert.equal(captions.on, true, "follow state kept");
+    core.available(true);
+    assert.equal((await host.ok("captionsState")).captions.ready, true);
+    core.available(undefined);
 
     // Closing the room doesn't unfollow (the box does that on room_closed).
     await host.ok("setCaptions", { on: true });
@@ -119,7 +132,7 @@ describe("captions off a box", () => {
   test("no switch: available false, and turning it on does nothing", async () => {
     const host = await server.client();
     await host.ok("createRoom", { name: "Host" });
-    const off = { available: false, on: false, active: false, tvs: 0 };
+    const off = { available: false, on: false, active: false, tvs: 0, ready: false };
     assert.deepEqual((await host.ok("captionsState")).captions, off);
     assert.deepEqual((await host.ok("setCaptions", { on: true })).captions, off);
     await host.ok("closeRoom");

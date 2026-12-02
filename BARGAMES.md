@@ -9,10 +9,10 @@ and "first joiner hosts" (SDK 0.7.x), the venue's admin password (SDK 0.8.0), an
 running under a path prefix such as `https://<venue>/bingo/` (SDK 0.10.0), and
 announcements placed for phones or TVs at the top or bottom, plus "← Box admin" (SDK 0.11.0).
 
-- **SDK:** 0.29.0, vendored at `vendor/bargames-sdk-0.29.0.tgz` (Bingo 0.12.0: the host's "Captions on the TVs" switch).
+- **SDK:** 0.30.0, vendored at `vendor/bargames-sdk-0.30.0.tgz` (Bingo 0.12.1: the captions switch hides when the box can't caption; 0.30.0's devices need nothing from Bingo).
 - **Game kit:** 0.10.6, vendored at `vendor/bargames-gamekit-0.10.6.tgz` (the kit repo's
   `dist-pack` build). See "Game kit" below.
-- **Manifest:** [bargames.json](bargames.json), Bingo `0.12.0`, with
+- **Manifest:** [bargames.json](bargames.json), Bingo `0.12.1`, with
   `"routing": { "basePath": true }`.
 
 ```
@@ -846,6 +846,12 @@ that every game can use; Bingo adopts it when it ships.
   (`captions` in `bargames.ts`); `captionsState` reads `bg.captions.target(roomCode)`. On =
   `mine`; the status says "this room isn't on a TV yet" (no tvs) or "no captioning app is
   running" (`active` false). The panel re-reads every 15 s. The box's refusal shows under it.
+- **0.12.1 (SDK 0.29.3+, box 0.42.3+):** `CaptionTarget.available` false (no captioning app
+  that's on, allowed and has a mic, or staff switched captions or the mic off) comes through
+  as `CaptionsState.ready: false` (missing = true, older boxes). The switch is hidden then;
+  if this room already has captions on, it stays, disabled, with "Captions aren't available
+  right now." The follow state isn't touched. Browser check: the scratchpad
+  `pw/e2e-captions3.cjs` via `captionsoff.ps1` (mock box with `BG_CAPTIONS=off`).
 - Never unfollow on close: the box ends it on `room_closed`. Off a box (AudioUnavailable) the
   server answers `available: false` and the switch is hidden.
 - The TV strip follows the venue's caption style from the frames: `cap-caps` (uppercase),

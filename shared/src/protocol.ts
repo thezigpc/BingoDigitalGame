@@ -357,6 +357,13 @@ export interface CaptionsState {
   on: boolean;
   active: boolean;
   tvs: number;
+  /**
+   * The box can caption right now (SDK 0.29.3 `CaptionTarget.available`; older boxes leave it
+   * out, read as true). False: no captioning app that's on, allowed and has a mic, or staff
+   * switched captions or the mic off. The switch hides (or, if this room has captions on,
+   * shows disabled); the room's follow state is kept.
+   */
+  ready: boolean;
   /** Why the last change didn't happen (the box's words). */
   message?: string;
 }
