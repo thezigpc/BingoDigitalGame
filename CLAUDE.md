@@ -387,11 +387,9 @@ edit anything under GameBroker.
     `bg.captions.follow`/`unfollow`/`target`; never unfollow on close (the box does). The TV
     strip applies the venue's caption style (caps, small/large). 0.12.1 (SDK 0.30.0): the
     switch hides when the box can't caption (`ready`). Details in BARGAMES.md.
-  - **SDK 0.36.0, the TV page as a Roku native scene** (Bingo 0.13.0, 2026-12-24, GameBroker's
-    request): `routes.scene: "/tv/{code}.json"`, built by `server/src/scene.ts` (box only).
-    The board is a `grid`; level-1 Roku apps get a text board through the overlay
-    (`overlay: false` on every slide). `noteScene` from broadcast refetches only on a visible
-    change. Details in BARGAMES.md.
+  - **No Roku native scene** (Bingo 0.14.0, 2026-12-24, the owner's decision): 0.13.x served one;
+    it was removed for fidelity (no reduced boards). It's kept on the `roku-scene` branch. Don't
+    add `routes.scene` back unless the owner asks. Details in BARGAMES.md.
   - **Mock box cleanup:** stopping a backgrounded `npx bargames mock-box` can leave its
     node process holding the ports. Check `Get-NetTCPConnection -LocalPort <port>` and
     stop only processes whose command line is in this repo.

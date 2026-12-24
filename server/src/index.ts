@@ -9,7 +9,6 @@ import { adminAuth, adminRouter } from "./admin/routes.js";
 import { initAdminSettings } from "./admin/settings.js";
 import { registerSocketHandlers, type IO } from "./socket/index.js";
 import { bg, displayName, registerBarGames } from "./bargames.js";
-import { registerScene } from "./scene.js";
 import { installShutdown, log, serveSpa, SOCKET_SERVER_OPTIONS } from "@bargames/gamekit/server";
 
 await initAdminSettings();
@@ -33,8 +32,6 @@ const rooms = createRooms({
 // the SPA catch-all, which would otherwise swallow those paths.
 app.use(bg.middleware());
 registerBarGames(rooms);
-// The TV page as a Roku "native scene" (SDK 0.36.0). Box only: standalone serves no /tv route.
-if (bg.connected) registerScene(app, rooms);
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
