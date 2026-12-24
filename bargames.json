@@ -1,14 +1,15 @@
 {
   "id": "bingo",
   "name": "Bingo",
-  "version": "0.12.1",
-  "image": "ghcr.io/thezigpc/bingo:0.12.1",
+  "version": "0.13.0",
+  "image": "ghcr.io/thezigpc/bingo:0.13.0",
   "port": 3002,
-  "sdk": { "version": "0.30.0", "level": 3 },
+  "sdk": { "version": "0.36.0", "level": 3 },
   "routing": { "basePath": true },
   "routes": {
     "player": "/",
     "table": "/join/{code}?as=table",
+    "scene": "/tv/{code}.json",
     "host": "/",
     "admin": "/admin"
   },

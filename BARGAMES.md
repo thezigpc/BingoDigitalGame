@@ -9,10 +9,10 @@ and "first joiner hosts" (SDK 0.7.x), the venue's admin password (SDK 0.8.0), an
 running under a path prefix such as `https://<venue>/bingo/` (SDK 0.10.0), and
 announcements placed for phones or TVs at the top or bottom, plus "← Box admin" (SDK 0.11.0).
 
-- **SDK:** 0.30.0, vendored at `vendor/bargames-sdk-0.30.0.tgz` (Bingo 0.12.1: the captions switch hides when the box can't caption; 0.30.0's devices need nothing from Bingo).
+- **SDK:** 0.36.0, vendored at `vendor/bargames-sdk-0.36.0.tgz` (Bingo 0.13.0: the TV page as a Roku native scene).
 - **Game kit:** 0.10.6, vendored at `vendor/bargames-gamekit-0.10.6.tgz` (the kit repo's
   `dist-pack` build). See "Game kit" below.
-- **Manifest:** [bargames.json](bargames.json), Bingo `0.12.1`, with
+- **Manifest:** [bargames.json](bargames.json), Bingo `0.13.0`, with
   `"routing": { "basePath": true }`.
 
 ```
@@ -837,6 +837,38 @@ not 16) for addresses of 30 characters or fewer. Wider than that squeezed the in
 into the board mid-game, so the width cap has to stay the game's choice (a variable, not a
 hard-coded selector). Asked the kit for a `<JoinAddress>` (and optionally a `<JoinBox>`)
 that every game can use; Bingo adopts it when it ships.
+
+**The TV page on a Roku: a native scene (SDK 0.36.0, box 0.56.0, Bingo 0.13.0, 2026-12-24).**
+- A Roku has no browser, so the Venuebox Roku app draws a JSON "scene" instead.
+  `routes.scene: "/tv/{code}.json"` (with `{code}`, as `routes.table`). `server/src/scene.ts`
+  builds it from `Room.sceneView()` (what a display-only Table sees); `registerScene` adds the
+  route **only on a box** (standalone has no `/tv` route). No sign-in.
+- **Layout (1920x1080, one for every board layout):** the info row (ball, name, "Game N · calls",
+  next-ball countdown / Paused / winners, 5 recent balls, pattern card, join box with the box's
+  QR picture), the board, and `captions` at y 930 (1600 x 100), where the TV draws captions and
+  announcements. The room's theme picks the colours ("midnight" takes the venue's). Honours
+  showJoin and showRecent; other display options (layouts, pattern size and place, animations)
+  don't apply.
+- **Board:** one `grid` (5 x 16), called cells in their column colour, skipped rows dimmed, and
+  the last call outlined by a see-through rect with a border. **Level-1 Roku apps (0.4.x) skip
+  grids:** the overlay holds a text board (each row's called numbers) and every slide has
+  `overlay: false`, which level 2 obeys and level 1 ignores.
+- **Balls** are PNGs (`client/public/scene/ball-<colour>.png`, 256 px, no text, one per letter
+  colour in any theme; made once with Playwright from the `.ball` CSS), linked relative to the
+  document (`../scene/...`) so the base path stays. Bump `PICTURES` when one changes
+  (`offline` keeps pictures by link).
+- **Claims:** a waiting claim or a winner (12 s, like the browser TV) takes over the board:
+  BINGO!, the name, the status, and the winner's card as a 5 x 5 grid.
+- **Pattern variants** cycle as slides (3 s each). Two Lines has 66: the slides stop at about
+  220 KB of the 256 KB limit.
+- **Refetch:** `Room.broadcast` and `close` call `noteScene`, which calls
+  `bg.sceneChanged({ room })` only when what the scene shows changed (not for a daub or a join).
+  The next-ball countdown goes out as `endsAt`. `change: "fade"` unless the room's draw
+  animation is none.
+- Tests: `test/specs/15-scene.test.mjs` (checkScene in every phase, the ETag and 304, refetch
+  only on change, themes, Two Lines, no route off a box). Browser: the scratchpad
+  `pw/e2e-scene.cjs` via `scene.ps1` (mock box preview: lobby, calling, Older TV, captions box,
+  claim, winner; plus `bargames check --room`).
 
 **Captions follow the room (SDK 0.29.0, box 0.42.0, Bingo 0.12.0, 2026-12-01).**
 - Box 0.42.0 captions only the TVs the venue switched on, plus the TVs showing a room whose host

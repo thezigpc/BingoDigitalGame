@@ -37,6 +37,7 @@ import {
   type SessionKind,
 } from "@bargames/gamekit/server";
 import { bg, reportWin } from "../bargames.js";
+import { noteScene } from "../scene.js";
 import { MAX_PLAYERS_PER_ROOM, MAX_TABLES_PER_ROOM } from "../config.js";
 import { GameError } from "./errors.js";
 
@@ -827,6 +828,14 @@ export class Room implements KitRoom {
       const view = this.viewFor(m);
       for (const sid of m.socketIds) this.transport.sendState(sid, view);
     }
+    // Bar Games box: the Roku TVs drawing this room's scene fetch it if it changed (no-op off a box).
+    noteScene(this);
+  }
+
+  /** What a display-only Table sees: the box's Roku scene is built from it. */
+  sceneView(): RoomView {
+    const table: Member = { id: "", token: "", role: "table", name: "", socketIds: new Set(), cards: [], lastFalseClaimAt: 0, canControl: false };
+    return this.viewFor(table);
   }
 
   sendStateTo(member: Member, socketId: string): void {
@@ -900,5 +909,6 @@ export class Room implements KitRoom {
     this.closed = true;
     this.clearAutoTimer();
     for (const m of this.members.values()) for (const sid of m.socketIds) this.transport.sendClosed(sid, reason);
+    noteScene(this);
   }
 }
