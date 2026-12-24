@@ -108,7 +108,9 @@ describe("TV scene on a box", () => {
     await host.waitFor((st) => st.claims.some((c) => c.status === "pending"), "claim");
     s = await scene(server, code);
     assert.match(s.text, /BINGO! \| Ann \| The host is checking the card/);
-    assert.equal(s.overlay, "", "nothing over the takeover on level 1");
+    const rows = s.doc.overlay.filter((i) => i.type === "text");
+    assert.equal(rows.length, 5, "level 1: the winner's card as 5 rows of text (its grid is skipped there)");
+    assert.match(rows[2].text, /\*/, "the free square");
     const card = grids(s.slide).find((g) => g.rows === 5 && g.cols === 5);
     assert.ok(card, "the winner's card as a grid");
     assert.equal(card.cells.length, 25);
@@ -167,10 +169,14 @@ describe("TV scene on a box", () => {
         assert.equal(s.slide.items.some((i) => i.type === "image" && /qr\.png/.test(i.url)), showJoin, `${theme} join box`);
       }
     }
-    // Two Lines wins 66 ways: the slides stop where the document would pass 256 KB.
+    // Two Lines wins 66 ways: 12 slides, spread over all of them, about 100 KB.
     await host.ok("setPattern", { patternId: "two-lines" });
-    const s = await scene(server, code);
-    assert.ok(s.doc.slides.length > 10 && s.doc.slides.length < 66, `${s.doc.slides.length} slides`);
+    const r = await fetch(`${server.url}/tv/${code}.json`);
+    const raw = await r.text();
+    const doc = JSON.parse(raw);
+    assert.equal(doc.slides.length, 12);
+    assert.ok(raw.length < 130 * 1024, `${Math.round(raw.length / 1024)} KB`);
+    assert.deepEqual(checkScene(doc, raw).errors, []);
     await host.ok("closeRoom");
   });
 });

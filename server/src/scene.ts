@@ -40,6 +40,11 @@ const BOARD_Y = TOP + INFO_H + 30;
 /** Where the TV draws captions and announcements (at least 600 x 80). */
 const CAPTIONS = { x: 160, y: 930, w: 1600, h: 100 };
 const BOARD_H = CAPTIONS.y - 20 - BOARD_Y;
+/**
+ * At most this many pattern-variant slides. The board repeats in every slide, so each one costs
+ * about 8 KB, and at 3 s a slide 12 already take longer to go round than most gaps between calls.
+ */
+const MAX_VARIANT_SLIDES = 12;
 /** A confirmed winner takes over the board this long, like the browser TV (TableView). */
 const WINNER_MS = 12_000;
 /** Most of the 256 KB a scene may be, leaving room for the box's own additions. */
@@ -224,6 +229,31 @@ function takeover(pal: Palette, claim: ClaimView, waiting: boolean, others: numb
   return items;
 }
 
+/** Level 1 (the overlay): the winner's card as 5 rows of text where the card grid would be. */
+function textCard(pal: Palette, claim: ClaimView): SceneItem[] {
+  if (!claim.cells || claim.paper) return [];
+  const size = BOARD_H - 60;
+  const x = RIGHT - 30 - size;
+  const rowH = size / 5;
+  return [0, 1, 2, 3, 4].map((r) => ({
+    type: "text",
+    text: claim.cells!.slice(r * 5, r * 5 + 5).map((n, c) => (r * 5 + c === FREE_INDEX ? "*" : String(n))).join("   "),
+    x,
+    y: Math.round(BOARD_Y + 30 + r * rowH + (rowH - 52) / 2),
+    w: size,
+    size: 44,
+    bold: true,
+    align: "center",
+    color: pal.text,
+  }));
+}
+
+/** Up to `max` items spread over the whole list (Two Lines: a variety, not the first few). */
+function spread<T>(list: T[], max: number): T[] {
+  if (list.length <= max) return list;
+  return Array.from({ length: max }, (_, i) => list[Math.floor((i * list.length) / max)]);
+}
+
 /** Winners just confirmed, by room: when each was first seen (for the 12 s takeover). */
 const winnerSeen = new Map<string, { id: string; at: number }>();
 
@@ -313,7 +343,7 @@ export function buildScene(view: RoomView, ctx: SceneContext): SceneDocument {
   const board: SceneItem[] = spot ? takeover(pal, spot.claim, spot.waiting, spot.others) : boardItems(pal, view);
 
   // One slide per pattern variant: a pattern that wins several ways cycles through them.
-  const variants = view.pattern.variants.length ? view.pattern.variants : [[]];
+  const variants = view.pattern.variants.length ? spread(view.pattern.variants, MAX_VARIANT_SLIDES) : [[]];
   const slides: SceneSlide[] = variants.map((mask, i) => ({
     id: `p${i}`,
     seconds: variants.length > 1 ? 3 : 3600,
@@ -321,7 +351,6 @@ export function buildScene(view: RoomView, ctx: SceneContext): SceneDocument {
     items: [...top, ...patternItems(pal, mask, view.pattern.name, patX, TOP + 4, 268), ...board],
   }));
 
-  // Two Lines wins 66 ways: keep as many variants as fit the 256 KB document (with room spare).
   const doc: SceneDocument = {
     v: 1,
     refresh: 30,
@@ -330,10 +359,12 @@ export function buildScene(view: RoomView, ctx: SceneContext): SceneDocument {
     change: view.settings.ballAnimation === "none" ? "none" : "fade",
     captions: CAPTIONS,
     offline: { maxAge: 600 },
-    // Level 1 only (every slide hides it on level 2): the text board, unless a claim covers it.
-    overlay: spot ? [] : textBoard(pal, view),
+    // Level 1 only (every slide hides the overlay on level 2): the text board, or during a
+    // takeover the winner's card as text (its grid is skipped there).
+    overlay: spot ? textCard(pal, spot.claim) : textBoard(pal, view),
     slides,
   };
+  // A safety net under the 256 KB limit (12 slides come to about 100 KB).
   const bytes = Buffer.byteLength(JSON.stringify(doc));
   if (bytes > SCENE_BUDGET && slides.length > 1) {
     const keep = Math.max(1, Math.floor((slides.length * SCENE_BUDGET) / bytes));

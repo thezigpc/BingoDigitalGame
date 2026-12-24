@@ -12,7 +12,7 @@ announcements placed for phones or TVs at the top or bottom, plus "← Box admin
 - **SDK:** 0.36.0, vendored at `vendor/bargames-sdk-0.36.0.tgz` (Bingo 0.13.0: the TV page as a Roku native scene).
 - **Game kit:** 0.10.6, vendored at `vendor/bargames-gamekit-0.10.6.tgz` (the kit repo's
   `dist-pack` build). See "Game kit" below.
-- **Manifest:** [bargames.json](bargames.json), Bingo `0.13.0`, with
+- **Manifest:** [bargames.json](bargames.json), Bingo `0.13.1`, with
   `"routing": { "basePath": true }`.
 
 ```
@@ -859,8 +859,13 @@ that every game can use; Bingo adopts it when it ships.
   (`offline` keeps pictures by link).
 - **Claims:** a waiting claim or a winner (12 s, like the browser TV) takes over the board:
   BINGO!, the name, the status, and the winner's card as a 5 x 5 grid.
-- **Pattern variants** cycle as slides (3 s each). Two Lines has 66: the slides stop at about
-  220 KB of the 256 KB limit.
+- **Pattern variants** cycle as slides (3 s each), at most 12 (`MAX_VARIANT_SLIDES`, Bingo
+  0.13.1), spread over all of a pattern's variants: Two Lines (66) comes to about 100 KB. The
+  board repeats in every slide, and the Roku session measured 0.2-0.3 s to read a 219 KB
+  document in the simulator, on every call. A 220 KB size cap stays as a safety net.
+- **Level 1 during a takeover** (0.13.1): the overlay holds the winner's card as 5 rows of text
+  where the card grid would be. The Roku session confirmed the level-1 trick on app 0.4.2 and
+  the grid on 0.5.0 (simulator, 2026-12-24).
 - **Refetch:** `Room.broadcast` and `close` call `noteScene`, which calls
   `bg.sceneChanged({ room })` only when what the scene shows changed (not for a daub or a join).
   The next-ball countdown goes out as `endsAt`. `change: "fade"` unless the room's draw
